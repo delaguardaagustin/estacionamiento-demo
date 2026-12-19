@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Estacionamiento Demo Centro · reservas y panel (demo)</title>
+<meta name="description" content="Demostración con datos ficticios de un sistema de reservas y control de estacionamiento: cupos en tiempo real, reserva con patente y QR, entrada, salida y cobro por minuto.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b4ea2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b4ea2'/%3E%3Cpath d='M11 8h11v3.4h-7v3h6.2v3.3H15v3h7V24H11z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-e" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="currentColor"/><path d="M11 8h11v3.4h-7v3h6.2v3.3H15v3h7V24H11z" fill="#fff"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 40 72"><rect x="4" y="3" width="32" height="66" rx="11" fill="currentColor"/><path d="M9 21c3-4 19-4 22 0l-2 9H11z" fill="#9fb4c9" opacity=".75"/><path d="M11 52h18l2 8c-4 3-18 3-22 0z" fill="#9fb4c9" opacity=".55"/><rect x="8" y="31" width="24" height="20" rx="4" fill="#000" opacity=".14"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-entra" viewBox="0 0 24 24"><path d="M4 12h12m-4-5 5 5-5 5M20 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sale" viewBox="0 0 24 24"><path d="M9 12h11m-4-5 5 5-5 5M4 4v16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<header class="barra-demo">
+  <p class="barra-demo__aviso"><span class="punto"></span>Demo con datos ficticios</p>
+  <nav class="vistas" aria-label="Cambiar de vista">
+    <a href="#conductor" data-vista="conductor">Conductor</a>
+    <a href="#operador" data-vista="operador">Operador</a>
+  </nav>
+  <button type="button" class="barra-demo__reiniciar" id="reiniciar">Reiniciar demo</button>
+</header>
+
+<!-- ===================== Vista del conductor ===================== -->
+<main id="v-conductor" class="vista conductor" hidden>
+  <div class="cond">
+    <section class="cond__cabecera">
+      <svg class="logo-e" aria-hidden="true"><use href="#i-e"/></svg>
+      <div>
+        <h1>Estacionamiento Demo Centro</h1>
+        <p>Calle Ficticia 100 · abierto de 07:00 a 23:00</p>
+      </div>
+    </section>
+
+    <section class="cond__disponible" aria-live="polite">
+      <div class="cond__cifra">
+        <strong id="c-libres">0</strong>
+        <span>cupos libres<br><small id="c-total">de 24</small></span>
+      </div>
+      <p class="envivo"><span class="punto punto--vivo"></span>En tiempo real · <span id="c-hora">--:--</span></p>
+      <div class="minimapa" id="c-mapa" role="group" aria-label="Plano de cupos. Toque un cupo libre para elegirlo."></div>
+      <p class="cond__leyenda"><i class="l-libre"></i>Libre <i class="l-reservado"></i>Reservado <i class="l-ocupado"></i>Ocupado</p>
+    </section>
+
+    <form class="cond__form" id="f-reserva" novalidate>
+      <h2>Reservar un cupo</h2>
+
+      <label class="campo" for="c-patente">
+        <span>Patente</span>
+        <span class="placa-input"><input id="c-patente" name="patente" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="AB CD 12" maxlength="8"></span>
+      </label>
+
+      <fieldset class="campo">
+        <legend>Hora de llegada</legend>
+        <div class="chips" id="c-llegada">
+          <button type="button" data-min="0" aria-pressed="true">Ahora</button>
+          <button type="button" data-min="15" aria-pressed="false">En 15 min</button>
+          <button type="button" data-min="30" aria-pressed="false">En 30 min</button>
+          <button type="button" data-min="60" aria-pressed="false">En 1 h</button>
+        </div>
+        <p class="ayuda" id="c-llegada-txt">Llega a las --:--. Se guarda el cupo 30 min.</p>
+      </fieldset>
+
+      <fieldset class="campo">
+        <legend>Duración</legend>
+        <div class="chips" id="c-duracion">
+          <button type="button" data-min="30" aria-pressed="false">30 min</button>
+          <button type="button" data-min="60" aria-pressed="true">1 h</button>
+          <button type="button" data-min="120" aria-pressed="false">2 h</button>
+          <button type="button" data-min="180" aria-pressed="false">3 h</button>
+        </div>
+      </fieldset>
+
+      <p class="cond__cupo" id="c-cupo-txt">Cupo: se asigna el primero libre</p>
+
+      <div class="estimado">
+        <span>Valor estimado</span>
+        <strong id="c-valor">$0</strong>
+        <small id="c-valor-det">60 min × $25 · tarifa de ejemplo. Se cobra el tiempo real.</small>
+      </div>
+
+      <p class="error" id="c-error" role="alert" hidden></p>
+      <button type="submit" class="boton boton--lleno" id="c-reservar">Reservar cupo</button>
+    </form>
+
+    <section class="ticket" id="c-ticket" hidden aria-live="polite">
+      <p class="ticket__ok"><svg aria-hidden="true"><use href="#i-ok"/></svg>Reserva confirmada</p>
+      <div class="ticket__qr" id="t-qr"></div>
+      <p class="ticket__codigo" id="t-codigo">EDC-0000</p>
+      <p class="ticket__ayuda">Muestre este código en la entrada.</p>
+      <dl class="ticket__datos">
+        <div><dt>Patente</dt><dd><span class="placa" id="t-patente"></span></dd></div>
+        <div><dt>Cupo</dt><dd id="t-cupo"></dd></div>
+        <div><dt>Llegada</dt><dd id="t-llegada"></dd></div>
+        <div><dt>Duración</dt><dd id="t-duracion"></dd></div>
+        <div class="ticket__total"><dt>Valor estimado</dt><dd id="t-valor"></dd></div>
+      </dl>
+      <p class="ticket__estado" id="t-estado"></p>
+      <div class="ticket__acciones">
+        <button type="button" class="boton" id="t-cancelar">Cancelar reserva</button>
+        <button type="button" class="boton boton--lleno" id="t-nueva">Nueva reserva</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ===================== Panel del operador ===================== -->
+<main id="v-operador" class="vista operador" hidden>
+  <header class="op__cabecera">
+    <svg class="logo-e" aria-hidden="true"><use href="#i-e"/></svg>
+    <div class="op__titulo">
+      <h1>Panel del operador</h1>
+      <p>Estacionamiento Demo Centro · tarifa de ejemplo <span id="o-tarifa">$25</span> por minuto</p>
+    </div>
+    <p class="op__reloj"><svg aria-hidden="true"><use href="#i-reloj"/></svg><span id="o-hora">--:--</span></p>
+  </header>
+
+  <section class="resumen" aria-label="Resumen del día">
+    <div><span>Ingresos de hoy</span><strong id="o-ingresos">$0</strong></div>
+    <div><span>Ocupación</span><strong id="o-ocupacion">0 %</strong><small id="o-ocupacion-det">0 de 24</small></div>
+    <div><span>Autos dentro</span><strong id="o-dentro">0</strong></div>
+    <div><span>Reservas activas</span><strong id="o-reservas">0</strong></div>
+  </section>
+
+  <div class="op__cuerpo">
+    <section class="plano" aria-label="Plano de cupos">
+      <div class="plano__cab">
+        <h2>Cupos</h2>
+        <p class="cond__leyenda"><i class="l-libre"></i>Libre <i class="l-reservado"></i>Reservado <i class="l-ocupado"></i>Ocupado</p>
+      </div>
+      <div class="lote">
+        <div class="fila" id="o-fila-a"></div>
+        <div class="pista"><span>Sector A</span><span class="pista__flecha">Circulación → Salida</span><span>Sector B</span></div>
+        <div class="fila fila--b" id="o-fila-b"></div>
+      </div>
+      <div class="detalle" id="o-detalle" hidden></div>
+    </section>
+
+    <aside class="op__lado">
+      <form class="caja" id="f-entrada" novalidate>
+        <h2><svg aria-hidden="true"><use href="#i-entra"/></svg>Registrar entrada</h2>
+        <div class="caja__fila">
+          <span class="placa-input"><input id="o-entrada" aria-label="Patente que entra" autocomplete="off" spellcheck="false" placeholder="AB CD 12" maxlength="8"></span>
+          <button type="submit" class="boton boton--lleno" id="o-entrada-btn">Entrada</button>
+        </div>
+        <p class="aviso" id="o-entrada-msg" role="status" hidden></p>
+      </form>
+
+      <form class="caja" id="f-salida" novalidate>
+        <h2><svg aria-hidden="true"><use href="#i-sale"/></svg>Registrar salida</h2>
+        <div class="caja__fila">
+          <span class="placa-input"><input id="o-salida" aria-label="Patente que sale" autocomplete="off" spellcheck="false" placeholder="AB CD 12" maxlength="8"></span>
+          <button type="submit" class="boton boton--lleno" id="o-salida-btn">Calcular</button>
+        </div>
+        <p class="aviso" id="o-salida-msg" role="status" hidden></p>
+        <div class="cobro" id="o-cobro" hidden></div>
+      </form>
+
+      <section class="caja">
+        <h2><svg aria-hidden="true"><use href="#i-buscar"/></svg>Buscar patente</h2>
+        <input class="buscar" id="o-buscar" type="search" aria-label="Buscar por patente" autocomplete="off" spellcheck="false" placeholder="Escriba parte de la patente">
+        <ul class="lista" id="o-resultados"></ul>
+      </section>
+
+      <section class="caja">
+        <h2>Reservas activas</h2>
+        <ul class="lista" id="o-lista-reservas"></ul>
+      </section>
+
+      <section class="caja">
+        <h2>Últimos movimientos</h2>
+        <ul class="lista lista--mov" id="o-movs"></ul>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<script src="qr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
